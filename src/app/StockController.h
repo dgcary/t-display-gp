@@ -129,6 +129,7 @@ class StockController {
   size_t roundRobinIndex_ = 0;
   uint32_t nextRequestId_ = 1;
   uint32_t lastNowMs_ = 0;
+  uint32_t lastOverviewRefreshMs_ = 0;
   LocalDateTime lastLocal_{};
   MarketStatus marketStatus_ = MarketStatus::UNKNOWN;
   int activeDateKey_ = 0;

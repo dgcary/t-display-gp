@@ -20,6 +20,7 @@ class StockApp final : public IApp {
   void onExit() override;
   void onButton(InputEvent event) override;
   void tick(uint32_t nowMs) override;
+  void tickBackground(uint32_t nowMs);
   bool takeDirtyFlag() override;
   bool takeFullRedrawFlag() override;
   void render(bool fullRedraw) override;

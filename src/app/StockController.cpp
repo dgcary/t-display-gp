@@ -122,6 +122,13 @@ void StockController::tick(uint32_t nowMs, const LocalDateTime& local) {
         elapsed(nowMs, current.quoteHealth.lastAttemptMs) >= interval) {
       enqueueRequest(currentIndex_, MarketRequestType::QUOTE, failover_.activeProvider(nowMs), nowMs);
     }
+    // One-shot overview refreshes otherwise never retry outside trading hours:
+    // re-request stale overview rows at the same recommended cadence so a
+    // failed row (network/TLS jitter) self-heals while the page is shown.
+    if (lastOverviewRefreshMs_ == 0U || elapsed(nowMs, lastOverviewRefreshMs_) >= interval) {
+      requestOverviewRefresh(nowMs);
+      lastOverviewRefreshMs_ = nowMs;
+    }
   }
 
   maybeProbePrimary(nowMs);

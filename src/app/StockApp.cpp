@@ -3,7 +3,6 @@
 bool StockApp::begin(const AppConfig& config) {
   if (initialized_) return true;
   if (!worker_.begin()) return false;
-  worker_.setPaused(true);
   controller_.begin(config);
   controller_.setWifiOnline(device_.wifiConnected());
   screen_.begin(device_.display(), device_.unicodeFont());
@@ -15,14 +14,12 @@ bool StockApp::begin(const AppConfig& config) {
 
 void StockApp::onEnter() {
   active_ = true;
-  worker_.setPaused(false);
   if (selectedPage_ == OVERVIEW_PAGE_INDEX) overviewRefreshPending_ = true;
   forceDirty_ = true;
   forceFullRedraw_ = true;
 }
 
 void StockApp::onExit() {
-  worker_.setPaused(true);
   active_ = false;
 }
 
@@ -54,8 +51,8 @@ bool StockApp::selectPage(size_t pageIndex) {
   return true;
 }
 
-void StockApp::tick(uint32_t nowMs) {
-  if (!initialized_ || !active_) return;
+void StockApp::tickBackground(uint32_t nowMs) {
+  if (!initialized_) return;
   controller_.setWifiOnline(device_.wifiConnected());
   controller_.consumeMarketResults();
   if (selectedPage_ == OVERVIEW_PAGE_INDEX && overviewRefreshPending_) {
@@ -63,6 +60,12 @@ void StockApp::tick(uint32_t nowMs) {
     overviewRefreshPending_ = false;
   }
   controller_.tick(nowMs, device_.localDateTime());
+}
+
+void StockApp::tick(uint32_t nowMs) {
+  // The quote/intraday cadence lives in tickBackground (main loop), matching
+  // WeatherApp: leaving the stock page never silences its refresh.
+  (void)nowMs;
 }
 
 bool StockApp::takeDirtyFlag() {

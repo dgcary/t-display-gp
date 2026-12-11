@@ -132,6 +132,9 @@ void loop() {
   // Weather fetch/retry runs in the background regardless of the active page,
   // so leaving the weather page never silences its refresh cadence.
   weatherApp.tickBackground(nowMs);
+  // Stock quotes/intraday run in the background too: one-shot overview
+  // failures retry on the market-status cadence even when another page shows.
+  stockApp.tickBackground(nowMs);
   appManager.onInput(device.pollButtons(nowMs));
   appManager.tick(nowMs);
   appManager.render();

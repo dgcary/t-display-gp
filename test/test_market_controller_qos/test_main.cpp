@@ -84,10 +84,34 @@ void test_cancelled_result_releases_controller_outstanding() {
   TEST_ASSERT_NOT_NULL(find(q,"600519",MarketRequestType::QUOTE));
 }
 
+LocalDateTime preOpen(){ return {2026,8,11,9,20,0,2}; }
+
+void test_overview_stale_rows_retried_periodically_in_pre_open() {
+  Queue q; StockController c(q); c.begin(config()); c.setWifiOnline(true);
+  c.tick(1000, preOpen());
+  // First tick: the overview refresh has never run -> all stale rows enqueue.
+  const size_t afterFirst = q.requests.size();
+  TEST_ASSERT_TRUE(afterFirst >= 3);
+  for (const auto& r : q.requests) {
+    MarketResult failed; failed.requestId=r.requestId; failed.type=r.type;
+    failed.provider=r.provider; failed.error=ProviderError::NETWORK;
+    q.results.push_back(failed);
+  }
+  c.consumeMarketResults();
+  const size_t beforeRetry = q.requests.size();
+  // Before the 60s PRE_OPEN recommended interval: no retry.
+  c.tick(30000, preOpen());
+  TEST_ASSERT_EQUAL_UINT32(beforeRetry, q.requests.size());
+  // After the 60s interval from the first overview refresh: stale rows retry.
+  c.tick(1000 + 60000, preOpen());
+  TEST_ASSERT_TRUE(q.requests.size() > beforeRetry);
+}
+
 int main(){
   UNITY_BEGIN();
   RUN_TEST(test_controller_marks_current_and_background_quote_priorities);
   RUN_TEST(test_switching_to_background_symbol_promotes_quote_priority);
   RUN_TEST(test_cancelled_result_releases_controller_outstanding);
+  RUN_TEST(test_overview_stale_rows_retried_periodically_in_pre_open);
   return UNITY_END();
 }
