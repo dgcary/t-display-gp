@@ -161,6 +161,17 @@ void test_close_retains_cache_and_next_session_resumes() {
   TEST_ASSERT_TRUE(controller.viewModel().hasQuote);
   TEST_ASSERT_TRUE(controller.viewModel().hasIntraday);
 
+  // The worker TTL-expires the closed-session overview requests and reports
+  // them back; the controller releases them so the next session can re-poll.
+  for (const auto& request : queue.requests) {
+    MarketResult expiredResult;
+    expiredResult.requestId = request.requestId;
+    expiredResult.type = request.type;
+    expiredResult.error = ProviderError::EXPIRED;
+    queue.results.push_back(expiredResult);
+  }
+  controller.consumeMarketResults();
+
   const size_t before = countRequests(queue, "600519", MarketRequestType::QUOTE);
   controller.tick(20000, {2026, 8, 12, 9, 31, 0, 3});
   TEST_ASSERT_EQUAL(MarketStatus::TRADING_AM, controller.viewModel().marketStatus);
