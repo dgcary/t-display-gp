@@ -92,14 +92,27 @@ void test_overview_stale_rows_retried_periodically_in_pre_open() {
   // First tick: the overview refresh has never run -> all stale rows enqueue.
   const size_t afterFirst = q.requests.size();
   TEST_ASSERT_TRUE(afterFirst >= 3);
+  // The current row succeeds (keeps failover on Tencent and hasQuote=true, so
+  // its own !hasQuote retry path stays quiet); the background rows fail — they
+  // are the stale overview rows under test.
+  bool currentQuoteSeen = false;
   for (const auto& r : q.requests) {
-    MarketResult failed; failed.requestId=r.requestId; failed.type=r.type;
-    failed.provider=r.provider; failed.error=ProviderError::NETWORK;
-    q.results.push_back(failed);
+    MarketResult result; result.requestId=r.requestId; result.type=r.type;
+    result.provider=r.provider;
+    if (!currentQuoteSeen && r.type == MarketRequestType::QUOTE) {
+      result.error=ProviderError::NONE;
+      result.quote.epochSeconds=0;  // treated as today by quoteIsForLocalDate
+      result.quote.last=10.0;
+      currentQuoteSeen=true;
+    } else {
+      result.error=ProviderError::NETWORK;
+    }
+    q.results.push_back(result);
   }
   c.consumeMarketResults();
   const size_t beforeRetry = q.requests.size();
-  // Before the 60s PRE_OPEN recommended interval: no retry.
+  // Before the 60s PRE_OPEN recommended interval: no retry (the current row
+  // has a quote; the failed overview rows wait for the overview cadence).
   c.tick(30000, preOpen());
   TEST_ASSERT_EQUAL_UINT32(beforeRetry, q.requests.size());
   // After the 60s interval from the first overview refresh: stale rows retry.
